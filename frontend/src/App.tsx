@@ -4,6 +4,7 @@ import { useApiQuery } from "./hooks/useApiQuery";
 import Alerts from "./pages/Alerts";
 import Dashboard from "./pages/Dashboard";
 import Monitoring from "./pages/Monitoring";
+import NotFound from "./pages/NotFound";
 import RoiEditor from "./pages/RoiEditor";
 import SettingsPage from "./pages/SettingsPage";
 import { USE_MOCK, getAlerts } from "./services";
@@ -55,7 +56,7 @@ export default function App() {
         <header className="topbar">
           <div>
             <div className="breadcrumb">PARKGUARD <ChevronRight size={13} /> CONTROL CENTER</div>
-            <h1>{titles[location.pathname] || "PARKGUARD"}</h1>
+            <h1>{titles[location.pathname] || "페이지를 찾을 수 없습니다"}</h1>
           </div>
           <div className="top-actions">
             <span className="connection"><i className="green-dot" /> {USE_MOCK ? "MOCK 데이터 모드" : "API 연결 모드"}</span>
@@ -69,6 +70,7 @@ export default function App() {
             <Route path="/roi" element={<RoiEditor />} />
             <Route path="/alerts" element={<Alerts />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </div>
         <footer className="footer">
