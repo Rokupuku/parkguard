@@ -1,0 +1,10 @@
+{
+  "locations": {
+    "B": {
+      "name": "지혜관과 복지관 사이",
+      "roi_config": "configs/roi.example.json",
+      "video_source": "video/jihye.mp4",
+      "input_annotated": false
+    }
+  }
+}
