@@ -39,9 +39,9 @@ export default function SettingsPage() {
       <div className="welcome-row">
         <div>
           <h2>탐지 시스템 설정</h2>
-          <p>C++ 실행 옵션과 연결될 설정 항목의 UI 초안입니다.</p>
+          <p>탐지 기준과 영상 소스를 서버에 저장합니다.</p>
         </div>
-        <span className="pill pending">LOCAL ONLY</span>
+        <span className="pill pending">SERVER</span>
       </div>
       {query.error && <ErrorState message={query.error} onRetry={query.reload} />}
       {saveError && <ErrorState message={saveError} />}
@@ -50,7 +50,7 @@ export default function SettingsPage() {
         <div className="panel-heading">
           <div>
             <h3><SlidersHorizontal size={17} /> AI 탐지 및 단속 기준</h3>
-            <p>현재 값은 화면 상태이며 C++ 프로그램에 자동 반영되지 않습니다.</p>
+            <p>저장하면 서버 기록과 runtime/engine.json에 남습니다. 영상 주소를 넣으면 그 영상을 분석합니다.</p>
           </div>
         </div>
         <div className="setting-row">
@@ -94,11 +94,18 @@ export default function SettingsPage() {
             <option value="cuda">CUDA</option>
           </select>
         </div>
+        <div className="setting-row">
+          <div>
+            <b>영상 소스 주소</b>
+            <small>파일 경로, http, rtsp 주소를 넣으면 서버가 그 영상을 분석해 모니터링과 단속 기록에 반영합니다. 비우면 중지됩니다.</small>
+          </div>
+          <input value={draft.streamUrl ?? ""} placeholder="rtsp:// 또는 영상 파일 경로" onChange={(event) => update({ streamUrl: event.target.value })} />
+        </div>
         <div className="settings-actions">
-          <span className="muted-text">저장 시 Mock 모드에서는 브라우저 메모리에, API 모드에서는 PUT /api/settings로 전달됩니다. C++ 프로세스에는 자동 반영되지 않습니다.</span>
+          <span className="muted-text">신뢰도, 정차 시간, 영상 주소는 서버에 저장되고 runtime/engine.json에도 기록됩니다.</span>
           <button className="button primary" onClick={save}><Save size={16} /> 설정 저장</button>
         </div>
-        {saved && <p className="success-text">설정 입력값을 저장했습니다. 실행 중인 C++ 탐지 프로세스에는 아직 자동으로 전달되지 않습니다.</p>}
+        {saved && <p className="success-text">설정을 저장했습니다. 영상 주소가 있으면 서버 분석이 그 영상으로 바뀌고, C++ 실행 시 runtime/engine.json 값을 사용합니다.</p>}
       </section>}
     </div>
   );

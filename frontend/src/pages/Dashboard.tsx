@@ -8,9 +8,9 @@ import type { AlertEvent } from "../types";
 const statusText = { sent: "전송 완료", pending: "전송 대기", failed: "전송 실패" };
 
 export default function Dashboard() {
-  const statsQuery = useApiQuery(getDashboard);
-  const alertQuery = useApiQuery(getAlerts);
-  const locationQuery = useApiQuery(getLocations);
+  const statsQuery = useApiQuery(getDashboard, 3000);
+  const alertQuery = useApiQuery(getAlerts, 3000);
+  const locationQuery = useApiQuery(getLocations, 3000);
   const stats = statsQuery.data;
   const alerts = alertQuery.data ?? [];
   const location = locationQuery.data?.find((item) => item.id === "B") ?? locationQuery.data?.[0];
@@ -31,7 +31,7 @@ export default function Dashboard() {
           <h2>운영 현황</h2>
           <p>AI 차량 탐지 및 불법 주정차 감시 현황입니다.</p>
         </div>
-        <span className="date-chip">● 시스템 데이터 예시</span>
+        <span className="date-chip">● 저장된 운영 기록</span>
       </div>
       {error && <ErrorState message={error} onRetry={() => { statsQuery.reload(); alertQuery.reload(); locationQuery.reload(); }} />}
       {loading && <div className="notice"><AlertOctagon size={17} /><span>운영 현황을 불러오는 중입니다.</span></div>}
@@ -81,7 +81,7 @@ export default function Dashboard() {
       </section>
       <div className="notice">
         <AlertOctagon size={17} />
-        <span><b>개발 안내:</b> 현재 통계와 이벤트는 화면 확인을 위한 Mock 데이터입니다. 실제 C++ 탐지 결과는 백엔드 API 및 WebSocket 연동 후 표시됩니다.</span>
+        <span><b>운영 기록:</b> 탐지 수, 감시 중, 오늘 단속은 분석으로 쌓인 기록을 집계합니다. 영상을 선택하거나 설정에 영상 주소를 저장하면 주차면 밖 정차가 여기 반영됩니다.</span>
       </div>
     </div>
   );
@@ -95,6 +95,9 @@ function AlertTable({ alerts }: { alerts: AlertEvent[] }) {
           <tr><th>사건 ID</th><th>장소</th><th>차량 ID</th><th>정차 시간</th><th>전송 상태</th></tr>
         </thead>
         <tbody>
+          {alerts.length === 0 && (
+            <tr><td colSpan={5}>아직 단속 기록이 없습니다.</td></tr>
+          )}
           {alerts.map((alert) => (
             <tr key={alert.eventId}>
               <td className="mono">{alert.eventId}</td>

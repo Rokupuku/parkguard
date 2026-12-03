@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import { Eye, FileVideo, Search } from "lucide-react";
 import ErrorState from "../components/ErrorState";
 import { useApiQuery } from "../hooks/useApiQuery";
-import { getAlert, getAlerts } from "../services";
+import { getAlert, getAlerts, API_BASE } from "../services";
 import type { AlertEvent } from "../types";
 
 const statusText = { sent: "전송 완료", pending: "대기", failed: "실패" };
 
 export default function Alerts() {
-  const query = useApiQuery(getAlerts);
+  const query = useApiQuery(getAlerts, 3000);
   const [queryText, setQueryText] = useState("");
   const [selected, setSelected] = useState<AlertEvent | null>(null);
   const [detailError, setDetailError] = useState("");
@@ -45,7 +45,7 @@ export default function Alerts() {
             <Search size={16} />
             <input placeholder="사건 ID, 장소, 차량 ID 검색" value={queryText} onChange={(event) => setQueryText(event.target.value)} />
           </div>
-          <span className="muted-text">{query.loading ? "기록을 불러오는 중" : "현재 Mock 이벤트 데이터"}</span>
+          <span className="muted-text">{query.loading ? "기록을 불러오는 중" : "저장된 단속 기록"}</span>
         </div>
         <div className="table-wrap">
           <table>
@@ -53,6 +53,9 @@ export default function Alerts() {
               <tr><th>사건 ID</th><th>장소</th><th>차량</th><th>구역 ID</th><th>정차 관측 시간</th><th>발생 시각</th><th>전송 상태</th><th>상세</th></tr>
             </thead>
             <tbody>
+              {filtered.length === 0 && (
+                <tr><td colSpan={8}>아직 단속 기록이 없습니다.</td></tr>
+              )}
               {filtered.map((row) => (
                 <tr key={row.eventId}>
                   <td className="mono">{row.eventId}</td>
@@ -74,7 +77,7 @@ export default function Alerts() {
           <div className="panel-heading">
             <div>
               <h3>이벤트 상세 · {selected.eventId}</h3>
-              <p>증거 미디어 API 연동 전</p>
+              <p>{selected.evidenceUrl ? "단속 순간의 프레임" : "이 기록에는 증거 이미지가 없습니다."}</p>
             </div>
             <button className="button secondary" onClick={() => setSelected(null)}>닫기</button>
           </div>
@@ -85,13 +88,17 @@ export default function Alerts() {
             <div><small>정차 관측 시간</small><b>{selected.dwellSeconds.toFixed(1)}초</b></div>
             <div><small>차량 종류</small><b>{selected.className}</b></div>
           </div>
-          <div className="evidence-placeholder">
-            <FileVideo size={26} />
-            <span>
-              {selected.label ? `${selected.label}. ` : ""}
-              실제 증거 이미지 및 review 영상은 백엔드에서 파일 URL을 제공해야 표시할 수 있습니다. bbox [{selected.bbox.join(", ")}]
-            </span>
-          </div>
+          {selected.evidenceUrl ? (
+            <img className="evidence-shot" src={`${API_BASE}${selected.evidenceUrl}`} alt={`${selected.eventId} 증거 화면`} />
+          ) : (
+            <div className="evidence-placeholder">
+              <FileVideo size={26} />
+              <span>
+                {selected.label ? `${selected.label}. ` : ""}
+                bbox [{selected.bbox.join(", ")}]
+              </span>
+            </div>
+          )}
         </section>
       )}
     </div>

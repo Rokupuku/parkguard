@@ -49,6 +49,7 @@ export interface AlertEvent {
   bbox: [number, number, number, number];
   status: AlertStatus;
   label?: string;
+  evidenceUrl?: string;
 }
 
 export interface DashboardStats {
@@ -76,4 +77,5 @@ export interface Settings {
   dwellSeconds: number;
   edgeMarginPx: number;
   backend: InferenceBackend;
+  streamUrl: string;
 }

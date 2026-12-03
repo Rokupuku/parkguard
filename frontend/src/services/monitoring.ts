@@ -1,5 +1,6 @@
 import type { Detection, MonitoringFrame, VehicleStatus } from "../types";
-import { WS_URL } from "./config";
+import { API_BASE, WS_URL } from "./config";
+import { ApiError } from "./http";
 import { initialDetections, mockFrameSize } from "./mockData";
 
 const statuses: VehicleStatus[] = ["normal", "watching", "alert"];
@@ -14,6 +15,31 @@ function isDetection(value: unknown): value is Detection {
     && statuses.includes(row.status as VehicleStatus)
     && typeof row.reason === "string"
     && typeof row.observedSeconds === "number";
+}
+
+export async function detectVideoFrame(blob: Blob, time: number, reset: boolean): Promise<MonitoringFrame> {
+  const params = new URLSearchParams({ time: String(time), reset: reset ? "true" : "false" });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}/api/monitoring/frame?${params}`, {
+      method: "POST",
+      headers: { "Content-Type": "image/jpeg" },
+      body: blob
+    });
+  } catch {
+    throw new ApiError(0, "영상 프레임을 서버로 보내지 못했습니다.");
+  }
+  if (!response.ok) {
+    let detail = "";
+    try {
+      const body = await response.json() as { detail?: unknown };
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      detail = "";
+    }
+    throw new ApiError(response.status, detail || `프레임 분석 오류: ${response.status}`);
+  }
+  return parseMonitoringMessage(await response.json(), { frameWidth: 0, frameHeight: 0, detections: [] });
 }
 
 export function monitoringSocketUrl(locationId: string) {

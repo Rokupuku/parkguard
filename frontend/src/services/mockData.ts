@@ -63,7 +63,8 @@ export const initialSettings: Settings = {
   confThreshold: 0.4,
   dwellSeconds: 10,
   edgeMarginPx: 2,
-  backend: "opencv"
+  backend: "opencv",
+  streamUrl: ""
 };
 
 export const initialServerRoi: RoiFile = {
@@ -114,7 +115,7 @@ export function readRoi(locationId: string) {
 }
 
 export function writeRoi(locationId: string, roi: RoiFile) {
-  const stored = structuredClone({ ...roi, reviewed: false });
+  const stored = structuredClone(roi);
   roiByLocation.set(locationId, stored);
   return structuredClone(stored);
 }

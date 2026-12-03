@@ -190,6 +190,7 @@ static int run(const Args& a) {
     std::ofstream trace(out / "tracks.jsonl", std::ios::binary);
 
     long n = 0, detections = 0, cameraUnreliable = 0;
+    double lastLivePost = -1;
     std::vector<Box> prior;
     std::ostringstream cameraSamples;
     const auto started = std::chrono::steady_clock::now();
@@ -230,6 +231,32 @@ static int run(const Args& a) {
                   << ", \"camera_reason\": " << (camMode ? "\"" + est.reason + "\"" : "null") << "}\n";
         }
         detections += (long)rows.size();
+        if (!a.noServer && ts - lastLivePost >= 0.45) {
+            lastLivePost = ts;
+            std::ostringstream live;
+            live << "{\"frameWidth\":" << w << ",\"frameHeight\":" << h << ",\"detections\":[";
+            for (size_t i = 0; i < rows.size(); ++i) {
+                if (i) live << ",";
+                const auto& row = rows[i];
+                const TrackRecord& rec = *boxes[i].rec;
+                const char* status = rec.alertFired ? "alert" : rec.hasDwellStart ? "watching" : "normal";
+                live << "{\"trackId\":" << row.id
+                     << ",\"className\":\"" << jsonEscape(row.cls) << "\""
+                     << ",\"confidence\":" << num(row.conf, 3)
+                     << ",\"bbox\":[" << num(row.box.x1, 1) << "," << num(row.box.y1, 1) << "," << num(row.box.x2, 1) << "," << num(row.box.y2, 1) << "]"
+                     << ",\"status\":\"" << status << "\""
+                     << ",\"reason\":\"" << jsonEscape(rec.reason) << "\""
+                     << ",\"observedSeconds\":" << num(rec.observedSeconds, 1) << "}";
+            }
+            live << "]}";
+            std::string frameUrl = c.alertServerUrl;
+            const std::string suffix = "/alert";
+            if (frameUrl.size() >= suffix.size() && frameUrl.compare(frameUrl.size() - suffix.size(), suffix.size(), suffix) == 0)
+                frameUrl.replace(frameUrl.size() - suffix.size(), suffix.size(), "/api/engine/frame");
+            int code = 0;
+            std::string resp;
+            httpPostJson(frameUrl, live.str(), 400, code, resp);
+        }
         client.flush(ts);
 
         if (writer.isOpened() || !a.headless) {

@@ -14,7 +14,7 @@ import {
   zoneMeta,
   zonesOf
 } from "../lib/roiValidate";
-import { getLocationRoi, putLocationRoi } from "../services";
+import { getLocationRoi, putLocationRoi, reviewLocationRoi } from "../services";
 import type { RoiFile, RoiZone, ZoneType } from "../types";
 
 const locationId = "B";
@@ -185,6 +185,19 @@ export default function RoiEditor() {
     setMessage("roi.json을 다운로드했습니다. reviewed=false 이므로 운영 전 원본 영상을 검토해야 하며, 검증 실행은 --allow-draft-roi가 필요합니다. buildZones()가 종횡비·교차·범위·중복 ID를 다시 검사합니다.");
   };
 
+  const reviewServer = async () => {
+    try {
+      const stored = await reviewLocationRoi(locationId);
+      setRoi(stored);
+      setServerError("");
+      setMessage("검토를 완료했습니다. runtime/roi_B.json의 reviewed가 true입니다. C++은 이 파일로 초안 옵션 없이 실행할 수 있습니다.");
+    } catch (err) {
+      const text = err instanceof Error ? err.message : "검토 완료 처리에 실패했습니다.";
+      setServerError(text);
+      setMessage(text);
+    }
+  };
+
   const saveServer = async () => {
     const output = guardForSave();
     if (!output) return;
@@ -192,7 +205,7 @@ export default function RoiEditor() {
       const stored = await putLocationRoi(locationId, output);
       setRoi(stored);
       setServerError("");
-      setMessage("ROI를 서버 저장소에 반영했습니다. reviewed는 false로 고정됩니다.");
+      setMessage("ROI를 서버 저장소에 반영했습니다. 검토 완료를 누르기 전에는 reviewed가 false입니다.");
     } catch (err) {
       const text = err instanceof Error ? err.message : "ROI 저장에 실패했습니다.";
       setServerError(text);
@@ -325,12 +338,13 @@ export default function RoiEditor() {
           <div className="divider-line" />
           <div className="roi-meta">
             <span>검토 상태</span>
-            <b className="warning-text">미검토 (reviewed=false)</b>
+            <b className={roi.reviewed ? "" : "warning-text"}>{roi.reviewed ? "검토 완료 (reviewed=true)" : "미검토 (reviewed=false)"}</b>
           </div>
           <button className="button primary full" onClick={download}><Download size={16} /> ROI JSON 다운로드</button>
           <div className="video-toolbar" style={{ padding: "10px 0 0" }}>
             <button className="button secondary" onClick={loadServer}>서버에서 불러오기</button>
             <button className="button secondary" onClick={saveServer}>서버에 저장</button>
+            <button className="button secondary" onClick={reviewServer}>검토 완료</button>
           </div>
           <p className="helper-text">{message}</p>
           {issues.length > 0 && <ul className="issue-list">{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}

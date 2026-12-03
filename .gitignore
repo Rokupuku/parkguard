@@ -13,3 +13,6 @@ __pycache__/
 *.pyc
 ai-engine/build/
 outputs/
+backend/data/
+runtime/
+models/*.onnx

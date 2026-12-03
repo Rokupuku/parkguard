@@ -176,7 +176,7 @@ function asZones(value: unknown, fallback: ZoneType): RoiZone[] {
   });
 }
 
-/** 엔진이 없는 키는 빈 배열로 읽고, 저장 문서는 항상 reviewed=false다. */
+/** 엔진이 없는 키는 빈 배열로 읽는다. 초안 저장은 reviewed=false, 검토 완료만 true다. */
 export function normalizeRoi(raw: unknown, fallbackSize: [number, number] = [0, 0]): RoiFile {
   const row = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
   const size = Array.isArray(row.image_size) ? row.image_size : fallbackSize;
@@ -184,7 +184,7 @@ export function normalizeRoi(raw: unknown, fallbackSize: [number, number] = [0, 
   const height = Number(size[1]);
   return {
     image_size: [Number.isFinite(width) ? width : 0, Number.isFinite(height) ? height : 0],
-    reviewed: false,
+    reviewed: row.reviewed === true,
     parking_spots: asZones(row.parking_spots, "inside_line"),
     restricted_zones: asZones(row.restricted_zones, "outside_line"),
     enforcement_zones: asZones(row.enforcement_zones, "enforcement"),
