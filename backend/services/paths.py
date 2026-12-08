@@ -38,5 +38,10 @@ def runtime_dir() -> Path:
 
 def evidence_dir() -> Path:
     path = writable_root() / "outputs" / "evidence" if on_vercel() else REPO / "outputs" / "evidence"
-    path.mkdir(parents=True, exist_ok=True)
-    return path
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+    except OSError:
+        fallback = Path("/tmp/parkguard/outputs/evidence")
+        fallback.mkdir(parents=True, exist_ok=True)
+        return fallback

@@ -12,8 +12,7 @@ if str(_BACKEND) not in sys.path:
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, HTMLResponse, Response
 
 _boot_error = ""
 try:
@@ -32,13 +31,25 @@ except Exception:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    evidence_dir()
+    # Vercel 요청은 화면과 업로드된 프레임만 처리한다. 상시 영상 스레드는 로컬에서만 켠다.
+    if _boot_error or source_loop is None or os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
+        yield
+        return
     stop = threading.Event()
-    worker = threading.Thread(target=source_loop, args=(stop,), daemon=True, name="parkguard-source")
-    worker.start()
-    yield
-    stop.set()
-    worker.join(timeout=0.4)
+    worker = None
+    try:
+        if evidence_dir is not None:
+            evidence_dir()
+        worker = threading.Thread(target=source_loop, args=(stop,), daemon=True, name="parkguard-source")
+        worker.start()
+    except Exception:
+        worker = None
+    try:
+        yield
+    finally:
+        stop.set()
+        if worker is not None:
+            worker.join(timeout=0.4)
 
 
 app = FastAPI(title="PARKGUARD API", version="0.1.0", lifespan=None if _boot_error else lifespan)
@@ -72,36 +83,44 @@ def evidence_file(name: str):
     return FileResponse(path, media_type="image/jpeg")
 
 
-def _attach_frontend() -> None:
-    """Vercel에서는 빌드된 화면을 같은 주소에서 제공하고, API 경로는 그대로 둔다."""
-    if _boot_error or not (os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV")):
-        return
-    dist = repo_root() / "frontend" / "dist"
-    if not dist.is_dir():
-        return
-    attach = getattr(app, "frontend", None)
-    if callable(attach):
-        try:
-            attach("/", directory=str(dist), fallback="index.html")
-            return
-        except Exception:
-            pass
-    assets = dist / "assets"
-    if assets.is_dir():
-        app.mount("/assets", StaticFiles(directory=str(assets)), name="assets")
+_MEDIA = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".png": "image/png",
+    ".svg": "image/svg+xml",
+    ".json": "application/json",
+    ".ico": "image/x-icon",
+    ".woff2": "font/woff2",
+}
 
-    @app.get("/{full_path:path}", include_in_schema=False)
-    def spa(full_path: str):
-        if full_path.startswith(("api/", "ws/", "evidence/")) or full_path in {"alert", "api", "ws", "evidence"}:
-            raise HTTPException(status_code=404, detail="없는 경로입니다.")
-        root = dist.resolve()
-        candidate = (dist / full_path).resolve() if full_path else root
-        if full_path and candidate.is_file() and (candidate == root or root in candidate.parents):
-            return FileResponse(candidate)
+
+def _dist_dir() -> Path | None:
+    if repo_root is None:
+        return None
+    try:
+        dist = repo_root() / "frontend" / "dist"
+    except Exception:
+        return None
+    return dist if dist.is_dir() else None
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+def spa(full_path: str):
+    """화면 파일을 함수 안에서 직접 돌려준다."""
+    if full_path.startswith(("api/", "ws/", "evidence/")) or full_path in {"alert", "api", "ws", "evidence"}:
+        raise HTTPException(status_code=404, detail="없는 경로입니다.")
+    dist = _dist_dir()
+    if dist is None:
+        return HTMLResponse("<p>PARKGUARD 서버는 실행 중입니다. 화면 빌드를 찾지 못했습니다.</p>")
+    root = dist.resolve()
+    candidate = (dist / full_path).resolve() if full_path else dist / "index.html"
+    try:
+        if candidate.is_file() and (candidate == root or root in candidate.parents):
+            return Response(content=candidate.read_bytes(), media_type=_MEDIA.get(candidate.suffix.lower(), "application/octet-stream"))
         index = dist / "index.html"
         if index.is_file():
-            return FileResponse(index)
-        raise HTTPException(status_code=404, detail="화면 빌드가 없습니다.")
-
-
-_attach_frontend()
+            return HTMLResponse(index.read_text(encoding="utf-8"))
+    except Exception as exc:
+        return HTMLResponse(f"<pre>{html.escape(str(exc))}</pre>")
+    return HTMLResponse("<p>화면 파일이 없습니다.</p>")
