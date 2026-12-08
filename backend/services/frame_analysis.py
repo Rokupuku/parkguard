@@ -7,7 +7,6 @@ import threading
 import time
 import uuid
 
-import cv2
 import numpy as np
 
 from services.paths import evidence_dir
@@ -81,6 +80,8 @@ def _apply_zone(track: dict, det: dict, video_time: float, policy: RoiPolicy | N
 
 
 def _save_evidence(image: np.ndarray, box, event_id: str) -> str:
+    import cv2
+
     folder = evidence_dir()
     shot = image.copy()
     x1, y1, x2, y2 = [int(round(float(value))) for value in box]
@@ -110,6 +111,8 @@ def _record_alert(track: dict, image: np.ndarray, observed: float):
 
 
 def analyze_jpeg(data: bytes, video_time: float, reset: bool) -> dict:
+    import cv2
+
     if not data:
         raise ValueError("빈 프레임입니다.")
     image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)

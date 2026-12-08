@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import math
 
-import cv2
 import numpy as np
 
 CAR_IN_SPOT_IOA = 0.35
@@ -23,6 +22,8 @@ def _polygons(zones: list[dict], sx: float, sy: float) -> list[tuple[str, np.nda
 
 
 def _mask(shape, polygons: list[np.ndarray]) -> np.ndarray:
+    import cv2
+
     height, width = shape
     mask = np.zeros((height, width), dtype=np.uint8)
     if polygons:

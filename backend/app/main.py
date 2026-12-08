@@ -1,6 +1,8 @@
+import html
 import os
 import sys
 import threading
+import traceback
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -10,16 +12,22 @@ if str(_BACKEND) not in sys.path:
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from routes.alerts import router as alerts_router
-from routes.dashboard import router as dashboard_router
-from routes.locations import router as locations_router
-from routes.monitoring import router as monitoring_router
-from routes.settings import router as settings_router
-from services.paths import evidence_dir, repo_root
-from services.source_worker import source_loop
+_boot_error = ""
+try:
+    from routes.alerts import router as alerts_router
+    from routes.dashboard import router as dashboard_router
+    from routes.locations import router as locations_router
+    from routes.monitoring import router as monitoring_router
+    from routes.settings import router as settings_router
+    from services.paths import evidence_dir, repo_root
+    from services.source_worker import source_loop
+except Exception:
+    alerts_router = dashboard_router = locations_router = settings_router = monitoring_router = None
+    evidence_dir = repo_root = source_loop = None
+    _boot_error = traceback.format_exc()
 
 
 @asynccontextmanager
@@ -33,22 +41,29 @@ async def lifespan(_app: FastAPI):
     worker.join(timeout=0.4)
 
 
-app = FastAPI(title="PARKGUARD API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="PARKGUARD API", version="0.1.0", lifespan=None if _boot_error else lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.include_router(dashboard_router)
-app.include_router(locations_router)
-app.include_router(alerts_router)
-app.include_router(settings_router)
-app.include_router(monitoring_router)
+if _boot_error:
+    @app.api_route("/{full_path:path}", methods=["GET", "POST", "PUT", "DELETE", "HEAD"])
+    def startup_failed(full_path: str = ""):
+        return HTMLResponse(f"<pre>{html.escape(_boot_error)}</pre>", status_code=200)
+else:
+    app.include_router(dashboard_router)
+    app.include_router(locations_router)
+    app.include_router(alerts_router)
+    app.include_router(settings_router)
+    app.include_router(monitoring_router)
 
 
 @app.get("/evidence/{name}", include_in_schema=False)
 def evidence_file(name: str):
+    if _boot_error or evidence_dir is None:
+        raise HTTPException(status_code=503, detail="서버를 시작하지 못했습니다.")
     if "/" in name or "\\" in name or ".." in name or not name.endswith(".jpg"):
         raise HTTPException(status_code=404, detail="증거 이미지가 없습니다.")
     path = evidence_dir() / name
@@ -59,7 +74,7 @@ def evidence_file(name: str):
 
 def _attach_frontend() -> None:
     """Vercel에서는 빌드된 화면을 같은 주소에서 제공하고, API 경로는 그대로 둔다."""
-    if os.environ.get("VERCEL") != "1":
+    if _boot_error or not (os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV")):
         return
     dist = repo_root() / "frontend" / "dist"
     if not dist.is_dir():
@@ -69,7 +84,7 @@ def _attach_frontend() -> None:
         try:
             attach("/", directory=str(dist), fallback="index.html")
             return
-        except TypeError:
+        except Exception:
             pass
     assets = dist / "assets"
     if assets.is_dir():

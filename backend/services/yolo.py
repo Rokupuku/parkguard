@@ -8,16 +8,14 @@ import re
 import threading
 from pathlib import Path
 
-import cv2
 import numpy as np
-import onnxruntime as ort
 
 CLASS_NAMES = ("car", "person")
 REG_MAX = 16
 NMS_IOU = 0.7
 
 _lock = threading.Lock()
-_session: ort.InferenceSession | None = None
+_session = None
 _input_name = ""
 _in_h = 480
 _in_w = 640
@@ -42,6 +40,8 @@ def _load():
     global _session, _input_name, _in_h, _in_w
     if _session is not None:
         return
+    import onnxruntime as ort
+
     path = _model_file()
     match = re.search(r"(\d+)x(\d+)", path.name)
     if match:
@@ -121,6 +121,8 @@ def detect_bgr(frame: np.ndarray, conf: float) -> list[dict]:
     height, width = frame.shape[:2]
     ratio = min(_in_h / height, _in_w / width)
     new_w, new_h = _lround(width * ratio), _lround(height * ratio)
+    import cv2
+
     left = _lround((_in_w - new_w) / 2.0 - 0.1)
     top = _lround((_in_h - new_h) / 2.0 - 0.1)
     resized = frame if (new_w == width and new_h == height) else cv2.resize(frame, (new_w, new_h), interpolation=cv2.INTER_LINEAR)

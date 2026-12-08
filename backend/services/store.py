@@ -104,7 +104,10 @@ def _refresh_counts():
 
 
 def _write_runtime():
-    _RUNTIME.mkdir(parents=True, exist_ok=True)
+    try:
+        _RUNTIME.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return
     document = {
         "confThreshold": _settings["confThreshold"],
         "dwellSeconds": _settings["dwellSeconds"],
@@ -115,13 +118,19 @@ def _write_runtime():
         "roiFile": "runtime/roi_B.json",
         "roiReviewed": bool(_roi.get("B", {}).get("reviewed")),
     }
-    (_RUNTIME / "engine.json").write_text(json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8")
-    if "B" in _roi:
-        (_RUNTIME / "roi_B.json").write_text(json.dumps(_roi["B"], ensure_ascii=False), encoding="utf-8")
+    try:
+        (_RUNTIME / "engine.json").write_text(json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8")
+        if "B" in _roi:
+            (_RUNTIME / "roi_B.json").write_text(json.dumps(_roi["B"], ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        return
 
 
 def _save():
-    _STATE.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        _STATE.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return
     payload = {
         "day": _day,
         "seen": sorted(_seen),
@@ -130,9 +139,12 @@ def _save():
         "settings": _settings,
         "roi": _roi,
     }
-    temporary = _STATE.with_suffix(".tmp")
-    temporary.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-    temporary.replace(_STATE)
+    try:
+        temporary = _STATE.with_suffix(".tmp")
+        temporary.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        temporary.replace(_STATE)
+    except OSError:
+        return
     _write_runtime()
 
 

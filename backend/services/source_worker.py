@@ -5,8 +5,6 @@ from __future__ import annotations
 import threading
 import time
 
-import cv2
-
 from services.frame_analysis import analyze_image
 from services.store import settings
 
@@ -25,6 +23,8 @@ def source_loop(stop: threading.Event):
                 current = ""
             stop.wait(0.8)
             continue
+        import cv2
+
         if url != current or capture is None or not capture.isOpened():
             if capture is not None:
                 capture.release()

@@ -33,6 +33,8 @@ async def monitoring_frame(request: Request, time: float = 0, reset: bool = Fals
         return await asyncio.to_thread(analyze_jpeg, data, time, reset)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"프레임 분석에 실패했습니다. {exc}") from exc
 
 
 @router.post("/api/engine/frame")
