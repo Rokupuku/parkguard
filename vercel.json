@@ -5,7 +5,7 @@
   "functions": {
     "backend/app/main.py": {
       "maxDuration": 300,
-      "includeFiles": ["models/**", "configs/**", "frontend/dist/**"]
+      "includeFiles": "{models,configs,frontend/dist}/**"
     }
   }
 }
