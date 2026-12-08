@@ -1,9 +1,16 @@
+import os
+import sys
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+_BACKEND = Path(__file__).resolve().parent.parent
+if str(_BACKEND) not in sys.path:
+    sys.path.insert(0, str(_BACKEND))
+
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from routes.alerts import router as alerts_router
@@ -11,21 +18,19 @@ from routes.dashboard import router as dashboard_router
 from routes.locations import router as locations_router
 from routes.monitoring import router as monitoring_router
 from routes.settings import router as settings_router
+from services.paths import evidence_dir, repo_root
 from services.source_worker import source_loop
-
-_EVIDENCE = Path(__file__).resolve().parents[2] / "outputs" / "evidence"
-_EVIDENCE.mkdir(parents=True, exist_ok=True)
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    _EVIDENCE.mkdir(parents=True, exist_ok=True)
+    evidence_dir()
     stop = threading.Event()
     worker = threading.Thread(target=source_loop, args=(stop,), daemon=True, name="parkguard-source")
     worker.start()
     yield
     stop.set()
-    worker.join(timeout=2)
+    worker.join(timeout=0.4)
 
 
 app = FastAPI(title="PARKGUARD API", version="0.1.0", lifespan=lifespan)
@@ -40,4 +45,48 @@ app.include_router(locations_router)
 app.include_router(alerts_router)
 app.include_router(settings_router)
 app.include_router(monitoring_router)
-app.mount("/evidence", StaticFiles(directory=str(_EVIDENCE)), name="evidence")
+
+
+@app.get("/evidence/{name}", include_in_schema=False)
+def evidence_file(name: str):
+    if "/" in name or "\\" in name or ".." in name or not name.endswith(".jpg"):
+        raise HTTPException(status_code=404, detail="증거 이미지가 없습니다.")
+    path = evidence_dir() / name
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="증거 이미지가 없습니다.")
+    return FileResponse(path, media_type="image/jpeg")
+
+
+def _attach_frontend() -> None:
+    """Vercel에서는 빌드된 화면을 같은 주소에서 제공하고, API 경로는 그대로 둔다."""
+    if os.environ.get("VERCEL") != "1":
+        return
+    dist = repo_root() / "frontend" / "dist"
+    if not dist.is_dir():
+        return
+    attach = getattr(app, "frontend", None)
+    if callable(attach):
+        try:
+            attach("/", directory=str(dist), fallback="index.html")
+            return
+        except TypeError:
+            pass
+    assets = dist / "assets"
+    if assets.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(assets)), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa(full_path: str):
+        if full_path.startswith(("api/", "ws/", "evidence/")) or full_path in {"alert", "api", "ws", "evidence"}:
+            raise HTTPException(status_code=404, detail="없는 경로입니다.")
+        root = dist.resolve()
+        candidate = (dist / full_path).resolve() if full_path else root
+        if full_path and candidate.is_file() and (candidate == root or root in candidate.parents):
+            return FileResponse(candidate)
+        index = dist / "index.html"
+        if index.is_file():
+            return FileResponse(index)
+        raise HTTPException(status_code=404, detail="화면 빌드가 없습니다.")
+
+
+_attach_frontend()

@@ -6,11 +6,11 @@ import math
 import threading
 import time
 import uuid
-from pathlib import Path
 
 import cv2
 import numpy as np
 
+from services.paths import evidence_dir
 from services.roi_policy import RoiPolicy
 from services.store import add_alert, note_tracks, publish_frame, roi, settings
 from services.yolo import detect_bgr
@@ -19,7 +19,6 @@ _lock = threading.Lock()
 _tracks: list[dict] = []
 _next_id = 1
 _last_time: float | None = None
-_EVIDENCE = Path(__file__).resolve().parents[2] / "outputs" / "evidence"
 
 
 def reset_tracks():
@@ -82,11 +81,11 @@ def _apply_zone(track: dict, det: dict, video_time: float, policy: RoiPolicy | N
 
 
 def _save_evidence(image: np.ndarray, box, event_id: str) -> str:
-    _EVIDENCE.mkdir(parents=True, exist_ok=True)
+    folder = evidence_dir()
     shot = image.copy()
     x1, y1, x2, y2 = [int(round(float(value))) for value in box]
     cv2.rectangle(shot, (x1, y1), (x2, y2), (68, 68, 239), 2)
-    cv2.imwrite(str(_EVIDENCE / f"{event_id}.jpg"), shot)
+    cv2.imwrite(str(folder / f"{event_id}.jpg"), shot)
     return f"/evidence/{event_id}.jpg"
 
 

@@ -1,4 +1,4 @@
-"""브라우저와 C++ 엔진이 공유하는 저장소. backend/data/state.json에 남긴다."""
+"""브라우저와 C++ 엔진이 공유하는 저장소. 로컬은 backend/data/state.json, Vercel은 /tmp다."""
 
 from __future__ import annotations
 
@@ -7,9 +7,11 @@ import threading
 import time
 from pathlib import Path
 
+from services.paths import runtime_dir, state_file
+
 _lock = threading.Lock()
-_STATE = Path(__file__).resolve().parents[1] / "data" / "state.json"
-_RUNTIME = Path(__file__).resolve().parents[2] / "runtime"
+_STATE = state_file()
+_RUNTIME = runtime_dir()
 
 _stats = {
     "detections": 0,

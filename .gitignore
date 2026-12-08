@@ -16,3 +16,4 @@ outputs/
 backend/data/
 runtime/
 models/*.onnx
+.vercel/

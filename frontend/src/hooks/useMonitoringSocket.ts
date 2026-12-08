@@ -64,10 +64,15 @@ export function useMonitoringSocket(locationId = "B") {
           setPhase("closed");
           return;
         }
-        setPhase("error");
-        setError("실시간 연결이 끊어졌습니다. 다시 연결을 시도합니다.");
-        const delay = Math.min(10000, 1000 * 2 ** attempt);
         attempt += 1;
+        const delay = Math.min(10000, 1000 * 2 ** attempt);
+        if (attempt >= 2) {
+          setPhase("error");
+          setError("실시간 연결이 끊어졌습니다. 다시 연결을 시도합니다.");
+        } else {
+          setPhase("connecting");
+          setError(null);
+        }
         retryTimer = window.setTimeout(connect, delay);
       };
     };

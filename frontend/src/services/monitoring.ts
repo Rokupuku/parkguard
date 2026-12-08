@@ -43,7 +43,8 @@ export async function detectVideoFrame(blob: Blob, time: number, reset: boolean)
 }
 
 export function monitoringSocketUrl(locationId: string) {
-  const url = new URL(WS_URL);
+  const base = WS_URL || `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/ws/monitoring`;
+  const url = new URL(base);
   url.searchParams.set("locationId", locationId);
   return url.toString();
 }
