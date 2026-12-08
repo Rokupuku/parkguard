@@ -16,4 +16,5 @@ outputs/
 backend/data/
 runtime/
 models/*.onnx
+!models/stage1_480x640.onnx
 .vercel/
