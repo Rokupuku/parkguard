@@ -18,4 +18,3 @@ ai-engine/build
 .vscode
 .idea
 .vercel
-frontend/dist
