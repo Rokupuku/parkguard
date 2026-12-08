@@ -1,5 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "python3 -m pip install -r requirements.txt && npm install --prefix frontend",
+  "installCommand": "uv pip install --system -r requirements.txt && npm install --prefix frontend",
   "buildCommand": "VITE_USE_MOCK=false VITE_API_BASE_URL=same VITE_WS_URL=same npm run build --prefix frontend && rm -rf frontend/node_modules"
 }
